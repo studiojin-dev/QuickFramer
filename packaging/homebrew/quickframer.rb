@@ -3,11 +3,11 @@
 #   curl -L <url> | shasum -a 256
 class Quickframer < Formula
   desc "Frame photos with camera, lens and exposure info, from a Finder Quick Action"
-  homepage "https://github.com/kimjj81/quickframer"
-  url "https://github.com/kimjj81/quickframer/archive/refs/tags/v0.2.0.tar.gz"
-  sha256 "7e27102e7a9d9e4000c082aaf91703d1e564165a86d288660b579d3e7305edb0"
+  homepage "https://github.com/studiojin-dev/QuickFramer"
+  url "https://github.com/studiojin-dev/QuickFramer/archive/refs/tags/v0.3.0.tar.gz"
+  sha256 "01ece81a8aaac2d65ae6ab7fd516a21530d189cf9a7212e6279989791b31ceee"
   license "MIT"
-  head "https://github.com/kimjj81/quickframer.git", branch: "main"
+  head "https://github.com/studiojin-dev/QuickFramer.git", branch: "main"
 
   depends_on xcode: ["15.0", :build]
   depends_on macos: :ventura
