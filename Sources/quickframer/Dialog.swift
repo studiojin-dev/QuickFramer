@@ -11,6 +11,21 @@ enum Settings {
         }
         set { store.set(newValue.map(\.rawValue), forKey: "fields") }
     }
+
+    static var size: Frame.Size {
+        get { store.string(forKey: "size").flatMap(Frame.Size.init(rawValue:)) ?? .original }
+        set { store.set(newValue.rawValue, forKey: "size") }
+    }
+
+    static var outline: Bool {
+        get { store.bool(forKey: "outline") }
+        set { store.set(newValue, forKey: "outline") }
+    }
+
+    static var style: Frame.Style {
+        get { Frame.Style(fields: fields, size: size, outline: outline) }
+        set { fields = newValue.fields; size = newValue.size; outline = newValue.outline }
+    }
 }
 
 /// Native prompt used by the Finder Quick Action, which can only pass file paths.
@@ -23,19 +38,33 @@ enum Dialog {
         app.activate(ignoringOtherApps: true)
     }
 
-    /// Asks which fields to print. Returns nil on cancel; saves the choice otherwise.
-    static func ask(photoCount: Int, sample: Exif?) -> [Field]? {
+    /// Asks what to print and how big. Returns nil on cancel; saves the choice otherwise.
+    static func ask(photoCount: Int, sample: Exif?) -> Frame.Style? {
         prepareApp()
-        let chosen = Settings.fields
+        let saved = Settings.style
+        let chosen = saved.fields
         // Fixed frames: NSAlert clips accessory views it can't measure up front.
-        let width: CGFloat = 320, rowH: CGFloat = 22, previewH: CGFloat = 40
-        let height = CGFloat(Field.allCases.count) * rowH + (sample == nil ? 0 : previewH + 8)
+        let width: CGFloat = 320, rowH: CGFloat = 22, previewH: CGFloat = 40, optionsH: CGFloat = 16 + 26 + rowH
+        let height = CGFloat(Field.allCases.count) * rowH + (sample == nil ? 0 : previewH + 8) + optionsH
         let container = NSView(frame: NSRect(x: 0, y: 0, width: width, height: height))
+
+        // Bottom: size menu and outline checkbox, under a separator.
+        let outline = NSButton(checkboxWithTitle: ko ? "가장 바깥에 1px 회색 테두리" : "1px grey outline around the edge", target: nil, action: nil)
+        outline.state = saved.outline ? .on : .off
+        outline.frame = NSRect(x: 0, y: 0, width: width, height: rowH)
+        let sizeLabel = NSTextField(labelWithString: ko ? "크기 (긴 변)" : "Size (long edge)")
+        sizeLabel.frame = NSRect(x: 0, y: rowH + 4, width: 110, height: 20)
+        let sizes = NSPopUpButton(frame: NSRect(x: 110, y: rowH + 1, width: width - 110, height: 25), pullsDown: false)
+        sizes.addItems(withTitles: Frame.Size.allCases.map(\.label))
+        sizes.selectItem(at: Frame.Size.allCases.firstIndex(of: saved.size) ?? 0)
+        let line = NSBox(frame: NSRect(x: 0, y: rowH + 26 + 7, width: width, height: 1))
+        line.boxType = .separator
+        [outline, sizeLabel, sizes, line].forEach(container.addSubview)
 
         let preview = NSTextField(wrappingLabelWithString: "")
         preview.font = .systemFont(ofSize: 11)
         preview.textColor = .secondaryLabelColor
-        preview.frame = NSRect(x: 0, y: 0, width: width, height: previewH)
+        preview.frame = NSRect(x: 0, y: optionsH, width: width, height: previewH)
 
         var boxes: [(Field, NSButton)] = []
         let handler = PreviewUpdater()
@@ -72,9 +101,11 @@ enum Dialog {
         let answer = withExtendedLifetime(handler) { alert.runModal() }
         guard answer == .alertFirstButtonReturn else { return nil }
 
-        let picked = boxes.filter { $0.1.state == .on }.map(\.0)
-        Settings.fields = picked
-        return picked
+        let style = Frame.Style(fields: boxes.filter { $0.1.state == .on }.map(\.0),
+                                size: Frame.Size.allCases[max(0, sizes.indexOfSelectedItem)],
+                                outline: outline.state == .on)
+        Settings.style = style
+        return style
     }
 
     static func error(_ message: String) {

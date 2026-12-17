@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 
 enum Version {
-    static let string = "0.2.0"
+    static let string = "0.3.0"
 }
 
 let usage = """
@@ -14,7 +14,7 @@ USAGE
   quickframer uninstall-quick-action
   quickframer fields
 
-The photo keeps its full resolution, EXIF, colour profile and XMP. Each result is saved as a
+The photo keeps its resolution (unless --size is given), EXIF, colour profile and XMP. Each result is saved as a
 JPEG in a "framed" folder next to its photo; existing files are never overwritten.
 A folder means every photo directly inside it.
 
@@ -22,6 +22,10 @@ OPTIONS
   -f, --fields LIST   what to print, comma-separated, in any order:
                       \(Field.allCases.map(\.rawValue).joined(separator: ", "))
                       (default: the last choice made in the dialog, at first \(Field.defaults.map(\.rawValue).joined(separator: ",")))
+  -s, --size SIZE     long edge of the result: original, 1k (1024), 2k (2048), 3k (3072), 4k (4096)
+                      (default: the last choice made in the dialog, at first original; never enlarges)
+      --outline       draw a 1px grey line around the very edge
+      --no-outline    don't (default: the last choice made in the dialog, at first off)
   -o, --output DIR    write all results to DIR instead
       --ask           choose the fields in a dialog (used by the Finder Quick Action)
       --reveal        select the results in Finder
@@ -32,6 +36,8 @@ OPTIONS
 struct Options {
     var inputs: [URL] = []
     var fields: [Field]? = nil
+    var size: Frame.Size? = nil
+    var outline: Bool? = nil
     var output: URL? = nil
     var ask = false
     var reveal = false
@@ -54,6 +60,14 @@ func parse(_ args: [String]) throws -> Options {
         let a = args[i]
         switch a {
         case "-f", "--fields": o.fields = try Field.parse(try next(a))
+        case "-s", "--size":
+            let v = try next(a).lowercased()
+            guard let sz = Frame.Size(rawValue: v) else {
+                throw UsageError(message: "--size: expected \(Frame.Size.allCases.map(\.rawValue).joined(separator: ", ")), got \(v)")
+            }
+            o.size = sz
+        case "--outline": o.outline = true
+        case "--no-outline": o.outline = false
         case "-o", "--output": o.output = URL(fileURLWithPath: (try next(a) as NSString).expandingTildeInPath)
         case "--ask": o.ask = true
         case "--reveal": o.reveal = true
@@ -100,7 +114,7 @@ func freshURL(in dir: URL, name: String, taken: inout Set<String>) -> URL {
     return url
 }
 
-func run(_ files: [URL], fields: [Field], output: URL?) throws -> [URL] {
+func run(_ files: [URL], style: Frame.Style, output: URL?) throws -> [URL] {
     var taken = Set<String>()
     let jobs: [(URL, URL)] = try files.map { src in
         let dir = output ?? src.deletingLastPathComponent().appendingPathComponent("framed", isDirectory: true)
@@ -115,7 +129,7 @@ func run(_ files: [URL], fields: [Field], output: URL?) throws -> [URL] {
     DispatchQueue.concurrentPerform(iterations: jobs.count) { i in
         limit.wait()
         defer { limit.signal() }
-        let r = autoreleasepool { Result { try Frame.make(jobs[i].0, to: jobs[i].1, fields: fields) } }
+        let r = autoreleasepool { Result { try Frame.make(jobs[i].0, to: jobs[i].1, style: style) } }
         lock.lock(); box.results[i] = r; lock.unlock()
     }
 
@@ -162,6 +176,7 @@ case "fields":
     let saved = Settings.fields
     for f in Field.allCases { print("\(saved.contains(f) ? "*" : " ") \(f.rawValue.padding(toLength: 9, withPad: " ", startingAt: 0)) \(f.label)") }
     print("(* = printed by default)")
+    print("size: \(Settings.size.rawValue), outline: \(Settings.outline ? "on" : "off")")
 default:
     var gui = false
     do {
@@ -169,13 +184,16 @@ default:
         gui = o.ask
         let files = try photos(in: o.inputs)
         guard !files.isEmpty else { throw UsageError(message: o.inputs.isEmpty ? "no photos (see --help)" : "no photos in the selection") }
-        var fields = o.fields ?? Settings.fields
+        var style = Settings.style
+        if let f = o.fields { style.fields = f }
+        if let s = o.size { style.size = s }
+        if let l = o.outline { style.outline = l }
         if o.ask {
             let sample = files.lazy.map(Exif.lookup).first { !$0.isEmpty }
             guard let picked = Dialog.ask(photoCount: files.count, sample: sample) else { exit(0) }
-            fields = picked
+            style = picked
         }
-        let written = try run(files, fields: fields, output: o.output)
+        let written = try run(files, style: style, output: o.output)
         if o.reveal, !written.isEmpty { NSWorkspace.shared.activateFileViewerSelecting(written) }
     } catch {
         if gui { Dialog.error(error.localizedDescription) }

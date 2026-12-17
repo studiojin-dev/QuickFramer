@@ -3,7 +3,9 @@
 A macOS Quick Action that puts a clean white frame around your photos, with the camera, lens and exposure printed underneath.
 Select photos in Finder, right-click, tick what to print, and you're done. It also works from the command line.
 
-- **Full resolution.** The photo is never resized or cropped. EXIF, XMP and the colour profile are kept, and the orientation is applied.
+![DDoee the cat, framed with the default fields](docs/sample-ddoee.jpg)
+
+- **Full resolution, or the size you need.** Keep the original size, or scale the whole result to 1K–4K on the long edge. Nothing is cropped. EXIF, XMP and the colour profile are kept, and the orientation is applied.
 - **You choose what to print.** Camera, lens, focal length, aperture, shutter speed, ISO and date taken. Your choice is remembered.
 - **One photo, many photos or whole folders.** Results are JPEGs (quality 95) in a `framed` folder next to each photo. Nothing is ever overwritten.
 - **No dependencies.** One small native Swift binary that uses only macOS frameworks.
@@ -30,6 +32,23 @@ With the defaults, the bottom of the frame reads:
 ```
 
 Fields the photo doesn't have are left out. If nothing is ticked, you get the frame without text.
+
+Every field, plus the 1px outline:
+
+![A flower, framed with every field and the outline](docs/sample-flower-outline.jpg)
+
+## Size and outline
+
+| Size | Long edge of the result |
+|---|---|
+| Original | the photo's own size plus the frame (default) |
+| 1K | 1024 px |
+| 2K | 2048 px |
+| 3K | 3072 px |
+| 4K | 4096 px |
+
+The size is for the whole framed image, not just the photo. A photo that is already smaller is never enlarged.
+The **outline** option draws a 1-pixel light grey line around the very edge, so the white frame stays visible on a white page.
 
 ## Requirements
 
@@ -67,7 +86,10 @@ make install PREFIX=/usr/local && quickframer install-quick-action
 1. Select one or more photos, or a folder, in Finder.
 2. Right-click and choose **Quick Actions → Add EXIF Frame (QuickFramer)**.
 3. Tick what to print. Each checkbox shows the value from your first photo, and a preview shows the caption.
-4. Click **Make**. The results are selected in Finder when they're ready.
+4. Pick a size and whether to draw the outline. All of these are remembered for next time.
+5. Click **Make**. The results are selected in Finder when they're ready.
+
+<img src="docs/dialog.png" width="360" alt="The QuickFramer window: field checkboxes with values from the photo, a caption preview, a size menu and the outline option">
 
 If the item doesn't appear, turn it on in **System Settings → General → Login Items & Extensions → Finder**. On older macOS it's under **Extensions → Finder**.
 
@@ -87,15 +109,21 @@ quickframer DSC0001.jpg DSC0002.jpg
 quickframer --fields camera,lens,shutter,date ~/Pictures/trip
 ```
 
+```bash
+quickframer --size 2k --outline *.jpg
+```
+
 | Option | |
 |---|---|
 | `-f, --fields LIST` | what to print, comma-separated (see the table above). Default: your last choice in the window |
+| `-s, --size SIZE` | `original`, `1k`, `2k`, `3k` or `4k` (long edge 1024–4096 px). Default: your last choice |
+| `--outline`, `--no-outline` | draw a 1px grey line around the edge, or not. Default: your last choice, at first off |
 | `-o, --output DIR` | write every result to DIR instead of `framed/` next to each photo |
 | `--ask` | choose the fields in a window (the Quick Action uses this) |
 | `--reveal` | select the results in Finder |
 | `--version`, `-h` | version, help |
 
-`quickframer fields` lists the fields and which ones are on.
+`quickframer fields` lists the fields and which ones are on, and the saved size and outline.
 
 Each result is printed as `path<TAB>caption`. When a name is taken, the next run writes `name-2.jpg`, `name-3.jpg` and so on.
 
@@ -125,7 +153,8 @@ swift build -c release
 
 사진에 흰 테두리를 두르고, 아래에 카메라·렌즈·촬영 정보를 넣어 주는 macOS 빠른 동작이에요. Finder에서 사진을 고르고 오른쪽 클릭 한 번이면 돼요.
 
-- 사진은 **원본 해상도 그대로**예요. 자르거나 줄이지 않고, EXIF·XMP·색 프로필도 그대로 남아요.
+- 사진은 **원본 해상도 그대로** 두거나, 긴 변 기준 **1K·2K·3K·4K**(1024~4096px)로 줄일 수 있어요. 자르지 않고, EXIF·XMP·색 프로필도 그대로 남아요.
+- 흰 프레임이 흰 배경에 묻히지 않게 **가장 바깥에 1px 회색 테두리**를 넣을 수 있어요.
 - **넣을 정보를 고를 수 있어요.** 카메라, 렌즈, 초점거리, 조리개, 셔터 속도, ISO, 촬영 날짜 중에서 고르고, 고른 설정은 다음에도 기억해요. 처음에는 카메라·렌즈·초점거리·조리개·ISO가 켜져 있어요.
 - **사진 한 장, 여러 장, 폴더째로** 할 수 있어요. 결과는 사진 옆 `framed` 폴더에 JPEG로 저장되고, 있던 파일은 덮어쓰지 않아요.
 
@@ -144,7 +173,8 @@ quickframer install-quick-action
 1. Finder에서 사진이나 폴더를 고르세요.
 2. **오른쪽 클릭 → 빠른 동작 → EXIF 프레임 넣기 (QuickFramer)** 를 누르세요.
 3. 넣을 정보에 체크하세요. 첫 사진의 값과 미리보기가 같이 보여요.
-4. **만들기**를 누르면, 다 만든 뒤 Finder에서 결과 파일이 선택돼요.
+4. 크기와 1px 테두리 여부를 고르세요. 고른 설정은 모두 다음에도 기억해요.
+5. **만들기**를 누르면, 다 만든 뒤 Finder에서 결과 파일이 선택돼요.
 
 메뉴에 안 보이면 **시스템 설정 → 일반 → 로그인 항목 및 확장 프로그램 → Finder** 에서 켜 주세요.
 
